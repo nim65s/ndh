@@ -2,6 +2,7 @@
 
 from django import template
 from django.contrib.auth import get_user_model
+from django.db.models.manager import BaseManager
 from django.db.models.query import QuerySet
 from django.urls import reverse
 from django.utils.safestring import mark_safe
@@ -56,13 +57,10 @@ def show_phone(context: dict, phone: str) -> str:
 
 @register.filter
 def admin_url(obj) -> str:
-    """Get the admin url of a Model or QuerySet instance."""
-    if isinstance(obj, QuerySet):  # type: ignore
-        obj = obj[0]._meta
-        return reverse(f"admin:{obj.app_label}_{obj.model_name}_changelist")
-    if hasattr(obj, "_queryset_class"):
-        obj = obj.first()._meta
-        return reverse(f"admin:{obj.app_label}_{obj.model_name}_changelist")
+    """Get the admin url of a Model, Manager, or QuerySet instance."""
+    if isinstance(obj, QuerySet | BaseManager):
+        meta = obj.model._meta
+        return reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist")
     return reverse(
         f"admin:{obj._meta.app_label}_{obj._meta.model_name}_change",
         args=[obj.pk],

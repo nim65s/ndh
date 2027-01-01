@@ -11,6 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from ndh.templatetags.ndh import admin_url
 from ndh.tests import TestNDHLinks
 from ndh.utils import get_env, query_sum
 
@@ -172,6 +173,26 @@ class TestNDH(TestCase):
         url = reverse("testapp:user", kwargs={"pk": User.objects.first().pk})
         r = self.client.get(url)
         self.assertIn('Test <span class="smcp">Test</span>', r.content.decode())
+
+    def test_admin_url(self):
+        """Test ndh.templatetags.ndh.admin_url for models, querysets, and managers."""
+        expected_changelist = "/admin/testapp/testmodel/"
+        # Empty QuerySet and Manager should resolve without hitting the database
+        with self.assertNumQueries(0):
+            self.assertEqual(admin_url(TestModel.objects.none()), expected_changelist)
+            self.assertEqual(admin_url(TestModel.objects), expected_changelist)
+
+        instance = TestModel.objects.create(name="Admin URL", moment=timezone.now())
+        user = User.objects.create_user(username="reluser", password="secret")
+        with self.assertNumQueries(0):
+            self.assertEqual(admin_url(TestModel.objects.all()), expected_changelist)
+            self.assertEqual(admin_url(TestModel.objects), expected_changelist)
+            self.assertEqual(
+                admin_url(instance),
+                f"/admin/testapp/testmodel/{instance.pk}/change/",
+            )
+            # RelatedManager (also a BaseManager subclass)
+            self.assertEqual(admin_url(user.groups), "/admin/auth/group/")
 
     def test_views(self):
         """Test testapp.views."""
